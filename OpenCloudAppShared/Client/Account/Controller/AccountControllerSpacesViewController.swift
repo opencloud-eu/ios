@@ -50,12 +50,47 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 			})
 		}
 
+		updateSpaceManagementOptions() // initial update of space management options
+
 		// Disable dragging of items, so keyboard control does
 		// not include "Drag Item" in the accessibility actions
 		// invoked with Tab + Z
 		defer { // needed so dragInteractionEnabled.didSet is called despite being set in the initializer
 			dragInteractionEnabled = false
 		}
+	}
+
+	func updateSpaceManagementOptions() {
+		var menuItems: [UIMenuElement]
+
+		let switchLayoutItem = UIDeferredMenuElement.uncached({ [weak self] completion in
+			// List/Grid
+			if let self {
+				completion([
+					UIAction(title: Self.listView ? OCLocalizedString("Grid",nil) : OCLocalizedString("List", nil),
+						 image: OCSymbol.icon(forSymbolName: Self.listView ? "square.grid.2x2" : "list.bullet"),
+						 handler: { _ in
+							self.listView = !self.listView
+						 })
+				])
+			}
+		})
+
+		menuItems = [
+			// List/Grid
+			switchLayoutItem
+		]
+
+		if menuItems.count > 0 {
+			let spaceActionsButton = UIBarButtonItem(image: UIImage(named: "more-dots"), style: .plain, target: nil, action: nil)
+			spaceActionsButton.accessibilityIdentifier = "client.space-actions"
+			spaceActionsButton.accessibilityLabel = OCLocalizedString("Space Actions", nil)
+			spaceActionsButton.menu = UIMenu(title: "", children: menuItems)
+			navigationItem.rightBarButtonItem = spaceActionsButton
+		} else {
+			navigationItem.rightBarButtonItem = nil
+		}
+
 	}
 
 	static var listView: Bool {
