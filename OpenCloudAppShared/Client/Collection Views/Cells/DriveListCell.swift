@@ -111,6 +111,11 @@ class DriveListCell: ThemeableCollectionViewListCell {
 		subtitleLabel.setContentHuggingPriority(.required, for: .vertical)
 
 		coverImageResourceView.backgroundColor = .white
+
+		titleLabel.isAccessibilityElement = false
+		subtitleLabel.isAccessibilityElement = false
+		isAccessibilityElement = true
+		accessibilityTraits = .button
 	}
 
 	func configureLayout() {
@@ -188,6 +193,8 @@ class DriveListRowCell: DriveListCell {
 		labelContainer.translatesAutoresizingMaskIntoConstraints = false
 		labelContainer.addSubview(titleLabel)
 		labelContainer.addSubview(subtitleLabel)
+
+		configureMoreButton()
 
 		contentView.addSubview(labelContainer)
 		contentView.addSubview(moreButton)

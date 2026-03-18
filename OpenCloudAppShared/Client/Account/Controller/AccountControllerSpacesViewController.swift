@@ -60,6 +60,17 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 		}
 	}
 
+	var presentedInLocationPicker: Bool {
+		var viewController: UIViewController? = self
+
+		while viewController != nil {
+			viewController = viewController?.parent
+			if viewController is ClientLocationPickerViewController { return true }
+		}
+
+		return false
+	}
+
 	func updateSpaceManagementOptions() {
 		var menuItems: [UIMenuElement]
 
@@ -86,11 +97,10 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 			spaceActionsButton.accessibilityIdentifier = "client.space-actions"
 			spaceActionsButton.accessibilityLabel = OCLocalizedString("Space Actions", nil)
 			spaceActionsButton.menu = UIMenu(title: "", children: menuItems)
-			navigationItem.rightBarButtonItem = spaceActionsButton
+			navigationItem.navigationContent.add(items: [NavigationContentItem(identifier: "spaces-actions", area: .right, priority: .high, position: .leading, items: [spaceActionsButton])])
 		} else {
-			navigationItem.rightBarButtonItem = nil
+			navigationItem.navigationContent.remove(itemsWithIdentifier: "spaces-actions")
 		}
-
 	}
 
 	static var listView: Bool {
