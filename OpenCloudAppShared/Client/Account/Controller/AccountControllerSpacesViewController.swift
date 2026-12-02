@@ -30,8 +30,12 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 			context.viewControllerPusher = owner as? ViewControllerPusher
 		}
 
-		spacesSection = CollectionViewSection(identifier: "spaces", dataSource: context.core?.projectDrivesDataSource, cellStyle: Self.cellStyle(for: .current, listView: Self.listView), cellLayout: Self.cellLayout(for: .current, listView: Self.listView))
-		_actualListView = Self.listView
+		// Until the user picks a layout, choose one from the number of spaces
+		let spaceCount = Self.numberOfSpaces(in: context.core?.projectDrivesDataSource)
+		let initialListView = Self.savedListView ?? Self.automaticListView(for: spaceCount)
+
+		spacesSection = CollectionViewSection(identifier: "spaces", dataSource: context.core?.projectDrivesDataSource, cellStyle: Self.cellStyle(for: .current, listView: initialListView), cellLayout: Self.cellLayout(for: .current, listView: initialListView))
+		_actualListView = initialListView
 
 		super.init(context: gridContext, sections: [ spacesSection ], useStackViewRoot: true, hierarchic: false)
 
@@ -53,11 +57,47 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 
 		updateSpaceManagementOptions() // initial update of space management options
 
+		if Self.savedListView == nil, let projectDrivesDataSource = context.core?.projectDrivesDataSource {
+			// Follow the number of spaces (f.ex. after the first login, or spaces added via web) until the user picks a layout
+			automaticLayoutSubscription = projectDrivesDataSource.subscribe(updateHandler: { [weak self] subscription in
+				let spaceCount = Int(subscription.snapshotResettingChangeTracking(true).numberOfItems)
+
+				if Self.savedListView != nil {
+					// User picked a layout (here or in another spaces view)
+					subscription.terminate()
+					self?.automaticLayoutSubscription = nil
+				} else if spaceCount > 0 {
+					self?.showListView(Self.automaticListView(for: spaceCount))
+				}
+			}, on: .main, trackDifferences: false, performInitialUpdate: false)
+		}
+
 		// Disable dragging of items, so keyboard control does
 		// not include "Drag Item" in the accessibility actions
 		// invoked with Tab + Z
 		defer { // needed so dragInteractionEnabled.didSet is called despite being set in the initializer
 			dragInteractionEnabled = false
+		}
+	}
+
+	deinit {
+		automaticLayoutSubscription?.terminate()
+	}
+
+	private var appliedLocationPickerLayout = false
+
+	override func viewWillAppear(_ animated: Bool) {
+		super.viewWillAppear(animated)
+
+		// In the location picker, always show a list and no layout switch. Only known once the view controller has a parent.
+		if !appliedLocationPickerLayout, presentedInLocationPicker {
+			appliedLocationPickerLayout = true
+
+			automaticLayoutSubscription?.terminate()
+			automaticLayoutSubscription = nil
+
+			navigationItem.navigationContent.remove(itemsWithIdentifier: "spaces-actions")
+			showListView(true)
 		}
 	}
 
@@ -111,6 +151,44 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 		get {
 			return OCAppIdentity.shared.userDefaults?.string(forKey: "spaces-view") == "list"
 		}
+	}
+
+	// MARK: - Automatic layout
+	// "spaces-view" is only written once the user picks a layout. Until then, spaces are shown as
+	// a list if there are more than fit comfortably as cards, and as a grid otherwise.
+	static let automaticListViewMinimumSpaceCount = 4
+
+	static var savedListView: Bool? {
+		switch OCAppIdentity.shared.userDefaults?.string(forKey: "spaces-view") {
+			case "list": return true
+			case "grid": return false
+			default: return nil
+		}
+	}
+
+	static func automaticListView(for spaceCount: Int) -> Bool {
+		return spaceCount >= automaticListViewMinimumSpaceCount
+	}
+
+	static func numberOfSpaces(in dataSource: OCDataSource?) -> Int {
+		// OCDataSource.numberOfItems is not maintained, but a new subscription starts with the current items
+		guard let subscription = dataSource?.subscribe(updateHandler: { _ in }, on: nil, trackDifferences: false, performInitialUpdate: false) else {
+			return 0
+		}
+		let spaceCount = Int(subscription.snapshotResettingChangeTracking(true).numberOfItems)
+		subscription.terminate()
+		return spaceCount
+	}
+
+	private var automaticLayoutSubscription: OCDataSourceSubscription?
+
+	/// Switches the layout of this view controller only, without saving it as the user's choice
+	func showListView(_ listView: Bool) {
+		guard listView != _actualListView else { return }
+
+		_actualListView = listView
+		spacesSection.cellStyle = Self.cellStyle(for: .current, listView: listView)
+		spacesSection.cellLayout = Self.cellLayout(for: traitCollection, listView: listView)
 	}
 
 	private var _actualListView: Bool
