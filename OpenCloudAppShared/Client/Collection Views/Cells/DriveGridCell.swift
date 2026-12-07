@@ -35,7 +35,7 @@ class DriveGridCell: DriveHeaderCell {
 
 		contentView.layer.cornerRadius = 8
 		titleLabel.numberOfLines = 1
-		titleLabel.lineBreakMode = .byTruncatingTail
+		titleLabel.lineBreakMode = .byTruncatingMiddle // keep start and end of long space names visible (ios#63)
 		subtitleLabel.numberOfLines = 1
 		subtitleLabel.lineBreakMode = .byTruncatingTail
 
