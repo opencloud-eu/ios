@@ -18,6 +18,7 @@
 
 import UIKit
 import OpenCloudSDK
+import OpenCloudApp
 
 class AccountControllerSpacesViewController: CollectionViewController, ViewControllerPusher {
 	var spacesSection: CollectionViewSection
@@ -112,6 +113,18 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 		return false
 	}
 
+	var manageSpacesWebURL: URL? {
+		guard let serverURL = clientContext?.core?.bookmark.url, var components = URLComponents(url: serverURL, resolvingAgainstBaseURL: false) else {
+			return nil
+		}
+
+		components.path = (components.path.hasSuffix("/") ? components.path : components.path + "/") + "files/spaces/projects" // Server URLs often have an empty path
+		components.query = nil
+		components.fragment = nil
+
+		return components.url
+	}
+
 	func updateSpaceManagementOptions() {
 		var menuItems: [UIMenuElement]
 
@@ -132,6 +145,13 @@ class AccountControllerSpacesViewController: CollectionViewController, ViewContr
 			// List/Grid
 			switchLayoutItem
 		]
+
+		// Space management is done in the web UI for now
+		if let manageSpacesURL = manageSpacesWebURL {
+			menuItems.append(UIAction(title: OCLocalizedString("Manage spaces (web)", nil), image: OCSymbol.icon(forSymbolName: "safari"), handler: { _ in
+				OCAuthenticationBrowserSessionCustomScheme.open(manageSpacesURL) // calls UIApplication.shared.open where available
+			}))
+		}
 
 		if menuItems.count > 0 {
 			let spaceActionsButton = UIBarButtonItem(image: UIImage(named: "more-dots"), style: .plain, target: nil, action: nil)
