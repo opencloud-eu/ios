@@ -143,6 +143,9 @@ class DriveListCell: ThemeableCollectionViewListCell {
 		request?.maxPointSize = Self.coverImageMaxPointSize
 		request?.scale = traitCollection.displayScale
 
+		// Images from the memory cache arrive before the cell is laid out; without a fallback size they get scaled to zero and never show
+		coverImageResourceView.fallbackSize = Self.coverImageMaxPointSize
+
 		coverImageResourceView.request = request
 
 		if let request {
@@ -194,6 +197,12 @@ class DriveListRowCell: DriveListCell {
 		labelContainer.addSubview(titleLabel)
 		labelContainer.addSubview(subtitleLabel)
 
+		// Show long space names in full (wrapping, row grows) instead of truncating them
+		titleLabel.numberOfLines = 0
+		titleLabel.lineBreakMode = .byWordWrapping
+		subtitleLabel.numberOfLines = 2
+		subtitleLabel.lineBreakMode = .byTruncatingTail
+
 		configureMoreButton()
 
 		contentView.addSubview(labelContainer)
@@ -206,12 +215,14 @@ class DriveListRowCell: DriveListCell {
 			coverImageResourceView.heightAnchor.constraint(equalToConstant: 48),
 
 			coverImageResourceView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: textOuterSpacing),
-			coverImageResourceView.topAnchor.constraint(equalTo: contentView.topAnchor, constant: coverImageSpacing),
-			coverImageResourceView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -coverImageSpacing),
+			// Row is at least as tall as the cover image, and grows with wrapped titles
+			coverImageResourceView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+			coverImageResourceView.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: coverImageSpacing),
 
 			labelContainer.leadingAnchor.constraint(equalTo: coverImageResourceView.trailingAnchor, constant: textOuterSpacing),
 			labelContainer.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -textOuterSpacing),
 			labelContainer.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+			labelContainer.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: coverImageSpacing),
 
 			titleLabel.leadingAnchor.constraint(equalTo: labelContainer.leadingAnchor),
 			titleLabel.trailingAnchor.constraint(equalTo: labelContainer.trailingAnchor),
@@ -227,6 +238,19 @@ class DriveListRowCell: DriveListCell {
 
 			separatorLayoutGuide.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor)
 		])
+	}
+
+	// The row is a single accessibility element, so it needs its own label
+	override var title: String? {
+		didSet {
+			accessibilityLabel = title?.redacted()
+		}
+	}
+
+	override var subtitle: String? {
+		didSet {
+			accessibilityHint = subtitle?.redacted()
+		}
 	}
 }
 
