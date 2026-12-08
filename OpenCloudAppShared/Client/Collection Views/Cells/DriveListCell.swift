@@ -26,6 +26,34 @@ class DriveListCell: ThemeableCollectionViewListCell {
 	let titleLabel = UILabel()
 	let subtitleLabel = UILabel()
 
+	lazy var moreButton: UIButton = {
+		let moreButton = UIButton()
+		let symbolConfig = UIImage.SymbolConfiguration(pointSize: 10)
+		var buttonConfig = UIButton.Configuration.filled()
+		buttonConfig.image = UIImage(systemName: "ellipsis", withConfiguration: symbolConfig)
+		buttonConfig.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+		buttonConfig.buttonSize = .mini
+		buttonConfig.cornerStyle = .capsule
+
+		moreButton.configuration = buttonConfig
+		moreButton.translatesAutoresizingMaskIntoConstraints = false
+		moreButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+		moreButton.setContentHuggingPriority(.required, for: .horizontal)
+
+		return moreButton
+	}()
+	var moreAction: OCAction? {
+		didSet {
+			configureMoreButton()
+		}
+	}
+
+	var moreMenu: UIMenu? {
+		didSet {
+			configureMoreButton()
+		}
+	}
+
 	override init(frame: CGRect) {
 		super.init(frame: frame)
 		configure()
@@ -83,6 +111,11 @@ class DriveListCell: ThemeableCollectionViewListCell {
 		subtitleLabel.setContentHuggingPriority(.required, for: .vertical)
 
 		coverImageResourceView.backgroundColor = .white
+
+		titleLabel.isAccessibilityElement = false
+		subtitleLabel.isAccessibilityElement = false
+		isAccessibilityElement = true
+		accessibilityTraits = .button
 	}
 
 	func configureLayout() {
@@ -110,10 +143,38 @@ class DriveListCell: ThemeableCollectionViewListCell {
 		request?.maxPointSize = Self.coverImageMaxPointSize
 		request?.scale = traitCollection.displayScale
 
+		// Images from the memory cache arrive before the cell is laid out; without a fallback size they get scaled to zero and never show
+		coverImageResourceView.fallbackSize = Self.coverImageMaxPointSize
+
 		coverImageResourceView.request = request
 
 		if let request {
 			resourceManager?.start(request)
+		}
+	}
+
+	func configureMoreButton() {
+		// Reset state
+		moreButton.removeAction(identifiedBy: .ocMoreAction, for: .primaryActionTriggered)
+		moreButton.menu = nil
+		moreButton.showsMenuAsPrimaryAction = false
+		moreButton.isHidden = true
+		accessibilityCustomActions = nil
+
+		if let moreAction {
+			moreButton.addAction(UIAction(identifier: .ocMoreAction, handler: { [weak self] _ in
+				self?.moreAction?.run()
+			}), for: .primaryActionTriggered)
+
+			moreButton.isHidden = false
+			accessibilityCustomActions = [ moreAction.accessibilityCustomAction() ]
+		}
+
+		if let moreMenu {
+			moreButton.menu = moreMenu
+			moreButton.showsMenuAsPrimaryAction = true
+
+			moreButton.isHidden = false
 		}
 	}
 
@@ -125,13 +186,100 @@ class DriveListCell: ThemeableCollectionViewListCell {
 	}
 }
 
+class DriveListRowCell: DriveListCell {
+	var labelContainer: UIView = UIView()
+	var coverImageSpacing : CGFloat = 5
+
+	override func configure() {
+		super.configure()
+
+		labelContainer.translatesAutoresizingMaskIntoConstraints = false
+		labelContainer.addSubview(titleLabel)
+		labelContainer.addSubview(subtitleLabel)
+
+		// Show long space names in full (wrapping, row grows) instead of truncating them
+		titleLabel.numberOfLines = 0
+		titleLabel.lineBreakMode = .byWordWrapping
+		subtitleLabel.numberOfLines = 2
+		subtitleLabel.lineBreakMode = .byTruncatingTail
+
+		configureMoreButton()
+
+		contentView.addSubview(labelContainer)
+		contentView.addSubview(moreButton)
+	}
+
+	override func configureLayout() {
+		NSLayoutConstraint.activate([
+			coverImageResourceView.widthAnchor.constraint(equalToConstant: 48),
+			coverImageResourceView.heightAnchor.constraint(equalToConstant: 48),
+
+			coverImageResourceView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: textOuterSpacing),
+			// Row is at least as tall as the cover image, and grows with wrapped titles
+			coverImageResourceView.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+			coverImageResourceView.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: coverImageSpacing),
+
+			labelContainer.leadingAnchor.constraint(equalTo: coverImageResourceView.trailingAnchor, constant: textOuterSpacing),
+			labelContainer.trailingAnchor.constraint(equalTo: moreButton.leadingAnchor, constant: -textOuterSpacing),
+			labelContainer.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+			labelContainer.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: coverImageSpacing),
+
+			titleLabel.leadingAnchor.constraint(equalTo: labelContainer.leadingAnchor),
+			titleLabel.trailingAnchor.constraint(equalTo: labelContainer.trailingAnchor),
+			titleLabel.topAnchor.constraint(equalTo: labelContainer.topAnchor),
+			titleLabel.bottomAnchor.constraint(equalTo: subtitleLabel.topAnchor),
+
+			subtitleLabel.leadingAnchor.constraint(equalTo: labelContainer.leadingAnchor),
+			subtitleLabel.trailingAnchor.constraint(equalTo: labelContainer.trailingAnchor),
+			subtitleLabel.bottomAnchor.constraint(equalTo: labelContainer.bottomAnchor),
+
+			moreButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -textOuterSpacing),
+			moreButton.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
+
+			separatorLayoutGuide.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor)
+		])
+	}
+
+	// The row is a single accessibility element, so it needs its own label
+	override var title: String? {
+		didSet {
+			accessibilityLabel = title?.redacted()
+		}
+	}
+
+	override var subtitle: String? {
+		didSet {
+			accessibilityHint = subtitle?.redacted()
+		}
+	}
+}
+
 extension DriveListCell {
+	func setupMoreButton(with cellConfiguration: CollectionViewCellConfiguration, for driveItem: OCDataItem) {
+		// More item button action
+		if let clientContext = cellConfiguration.clientContext, let moreItemHandling = clientContext.moreItemHandler, let drive = driveItem as? OCDrive, !drive.isVault { // Vaults only offer "Open in browser"
+			moreMenu = nil
+			moreAction = OCAction(title: OCLocalizedString("Actions", nil), icon: nil, action: { [weak moreItemHandling] (action, options, completion) in
+				clientContext.core?.cachedItem(at: drive.rootLocation, resultHandler: { error, item in
+					if let item {
+						OnMainThread {
+							moreItemHandling?.moreOptions(for: item, at: .moreFolder, context: clientContext, sender: action)
+						}
+					}
+					completion(error)
+				})
+			})
+		}
+	}
+
 	static func registerCellProvider() {
-		let driveListCellRegistration = UICollectionView.CellRegistration<DriveListCell, CollectionViewController.ItemRef> { (cell, indexPath, collectionItemRef) in
+		let driveListCellRegistration = UICollectionView.CellRegistration<DriveListRowCell, CollectionViewController.ItemRef> { (cell, indexPath, collectionItemRef) in
 			var coverImageRequest : OCResourceRequest?
 			var resourceManager : OCResourceManager?
 			var title : String?
 			var subtitle : String?
+
+			cell.moreAction = nil // Cells are reused, and vault spaces don't get a more button
 
 			collectionItemRef.ocCellConfiguration?.configureCell(for: collectionItemRef, with: { itemRecord, item, cellConfiguration in
 				if let presentable = OCDataRenderer.default.renderItem(item, asType: .presentable, error: nil, withOptions: nil) as? OCDataItemPresentable {
@@ -141,6 +289,9 @@ extension DriveListCell {
 					resourceManager = cellConfiguration.core?.vault.resourceManager
 
 					coverImageRequest = try? presentable.provideResourceRequest(.coverImage, withOptions: nil)
+
+					// More item button action
+					cell.setupMoreButton(with: cellConfiguration, for: item)
 				}
 			})
 
@@ -201,18 +352,7 @@ extension DriveListCell {
 					coverImageRequest = try? presentable.provideResourceRequest(.coverImage, withOptions: nil)
 
 					// More item button action
-					if let clientContext = cellConfiguration.clientContext, let moreItemHandling = clientContext.moreItemHandler, let drive = driveItem as? OCDrive, !drive.isVault { // Vaults only offer "Open in browser"
-						cell.moreAction = OCAction(title: OCLocalizedString("Actions", nil), icon: nil, action: { [weak moreItemHandling] (action, options, completion) in
-							clientContext.core?.cachedItem(at: drive.rootLocation, resultHandler: { error, item in
-								if let item {
-									OnMainThread {
-										moreItemHandling?.moreOptions(for: item, at: .moreFolder, context: clientContext, sender: action)
-									}
-								}
-								completion(error)
-							})
-						})
-					}
+					cell.setupMoreButton(with: cellConfiguration, for: driveItem)
 				}
 			})
 

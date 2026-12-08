@@ -19,19 +19,11 @@
 import UIKit
 import OpenCloudSDK
 
-class DriveGridCell: DriveHeaderCell {
-	var moreButton: UIButton = UIButton()
-	var moreAction: OCAction? {
-		didSet {
-			moreButton.isHidden = (moreAction == nil)
-			if let moreAction {
-				accessibilityCustomActions = [ moreAction.accessibilityCustomAction() ]
-			} else {
-				accessibilityCustomActions = nil
-			}
-		}
-	}
+extension UIAction.Identifier {
+	static let ocMoreAction = UIAction.Identifier(rawValue: "ocMoreAction")
+}
 
+class DriveGridCell: DriveHeaderCell {
 	override class var coverImageMaxPointSize : CGSize { CGSize(width: 300, height: 169) }
 
 	override var suggestedCellHeight: CGFloat? {
@@ -43,24 +35,11 @@ class DriveGridCell: DriveHeaderCell {
 
 		contentView.layer.cornerRadius = 8
 		titleLabel.numberOfLines = 1
-		titleLabel.lineBreakMode = .byTruncatingTail
+		titleLabel.lineBreakMode = .byTruncatingMiddle // keep start and end of long space names visible (ios#63)
 		subtitleLabel.numberOfLines = 1
 		subtitleLabel.lineBreakMode = .byTruncatingTail
 
-		let symbolConfig = UIImage.SymbolConfiguration(pointSize: 10)
-		var buttonConfig = UIButton.Configuration.filled()
-		buttonConfig.image = UIImage(systemName: "ellipsis", withConfiguration: symbolConfig)
-		buttonConfig.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
-		buttonConfig.buttonSize = .mini
-		buttonConfig.cornerStyle = .capsule
-
-		moreButton.configuration = buttonConfig
-		moreButton.translatesAutoresizingMaskIntoConstraints = false
-		moreButton.addAction(UIAction(handler: { [weak self] _ in
-			self?.moreAction?.run()
-		}), for: .primaryActionTriggered)
-		moreButton.isHidden = true
-		moreButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+		configureMoreButton()
 
 		titleLabel.isAccessibilityElement = false
 		subtitleLabel.isAccessibilityElement = false
