@@ -146,7 +146,12 @@ extension ImageScrollView {
 
 			Task.detached(priority: .userInitiated, operation: {
 				do {
-					let configuration = ImageAnalyzer.Configuration([.machineReadableCode, .text, .visualLookUp])
+					let configuration: ImageAnalyzer.Configuration
+					if #available(iOS 17.0, *) {
+						configuration = ImageAnalyzer.Configuration([.machineReadableCode, .text, .visualLookUp])
+					} else {
+						configuration = ImageAnalyzer.Configuration([.machineReadableCode, .text])
+					}
 					let analyzer = ImageAnalyzer()
 					let analysis = try await analyzer.analyze(image, configuration: configuration)
 					await MainActor.run {
