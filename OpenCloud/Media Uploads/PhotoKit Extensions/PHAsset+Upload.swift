@@ -465,7 +465,9 @@ extension PHAsset {
 				fpSession.importThroughFileProvider(url: sourceURL, as: fileName, to: rootItem) { (error, newItemLocalID) in
 					importResult = (newItemLocalID, error)
 					importSemaphore.signal()
-					uploadCompleteHandler?()
+					if error == nil {
+						uploadCompleteHandler?()
+					}
 
 					if !copySource {
 						removeSourceFile()
@@ -486,7 +488,9 @@ extension PHAsset {
 					}
 					importResult = (item?.localID as OCLocalID?, error)
 					importSemaphore.signal()
-					uploadCompleteHandler?()
+					if error == nil {
+						uploadCompleteHandler?()
+					}
 
 				}, completionHandler: { (_, _) in
 					if uploadProgress != nil {
@@ -527,15 +531,13 @@ extension PHAsset {
 			guard outError == nil else {
 				Log.error(tagged: ["MEDIA_UPLOAD"], "Asset export failed for asset with identifier: \(self.localIdentifier), type: \(self.mediaType == .video ? "video" : "photo"), error: \(String(describing: outError))")
 				uploadResult = (nil, outError)
-				// Call completion handler to avoid having media upload jobs stalled forever
-				uploadCompleteHandler?()
+				// Keep the media upload job so the asset is retried later instead of being silently dropped.
 				return uploadResult
 			}
 
 			guard let uploadURL = exportedAssetURL else {
 				Log.warning(tagged: ["MEDIA_UPLOAD"], "Missing export URL for asset with identifier: \(self.localIdentifier)")
-				// Call completion handler to avoid having media upload jobs stalled forever
-				uploadCompleteHandler?()
+				// Keep the media upload job so the asset is retried later instead of being silently dropped.
 				uploadResult = (nil, nil)
 				return uploadResult
 			}
