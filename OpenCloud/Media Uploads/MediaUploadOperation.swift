@@ -100,7 +100,8 @@ class MediaUploadOperation : Operation {
 			}
 
 			if let error = error {
-				Log.error("Error resolving media import target location \(targetLocation): \(error)")
+				Log.error("Error resolving media import target location \(targetLocation): \(error); dropping media upload job")
+				self.removeUploadJob(with: targetLocation)
 				return
 			}
 
@@ -109,6 +110,11 @@ class MediaUploadOperation : Operation {
 			}
 
 			guard let item = item else {
+				// The target folder no longer exists (deleted, renamed or moved).
+				// Keep the job would make the media upload queue retry this
+				// location forever on every app foreground, blocking new uploads.
+				Log.warning("Media import target location no longer exists: \(targetLocation); dropping media upload job")
+				self.removeUploadJob(with: targetLocation)
 				return
 			}
 
