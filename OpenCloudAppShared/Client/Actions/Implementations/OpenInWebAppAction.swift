@@ -346,6 +346,7 @@ public class OpenInWebAppAction: Action {
 				OnMainThread {
 					let webAppViewController = ClientWebAppViewController(with: urlRequest, doneHandler: doneHandler)
 					webAppViewController.navigationItem.title = item.name
+					webAppViewController.bookmark = core.bookmark
 
 					// Collabora: embed it in a host page that handles its postMessages (falls back to loading urlRequest directly)
 					if let appName = self.app?.name, appName.lowercased().hasPrefix("collabora"), method?.rawValue.uppercased() == "POST", let url, let parameters {

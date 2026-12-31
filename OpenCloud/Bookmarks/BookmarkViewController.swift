@@ -259,7 +259,7 @@ class BookmarkViewController: StaticTableViewController {
 
 		credentialsSection = StaticTableViewSection(headerTitle: OCLocalizedString("Credentials", nil), footerTitle: nil, identifier: "section-credentials", rows: [ usernameRow!, passwordRow! ])
 
-		// Connection Settings section: custom HTTP header + (future) client certificate
+		// Connection Settings section: custom HTTP header + client certificate
 		let connectionSettingsRow = StaticTableViewRow(rowWithAction: { [weak self] (_, _) in
 			guard let self, let bookmark = self.bookmark else { return }
 			let connectionSettings = BookmarkConnectionSettingsViewController(bookmark: bookmark)
@@ -661,6 +661,9 @@ class BookmarkViewController: StaticTableViewController {
 		guard let bookmark = self.bookmark else { return }
 
 		if isBookmarkComplete(bookmark: bookmark) {
+			let previousAuthenticationData = originalBookmark?.authenticationData
+			let hasNewAuthenticationData = bookmark.authenticationData != previousAuthenticationData
+
 			bookmark.authenticationDataStorage = .keychain // Commit auth changes to keychain
 			let connection = instantiateConnection(for: bookmark)
 
@@ -780,7 +783,17 @@ class BookmarkViewController: StaticTableViewController {
 						OnMainThread {
 							hudCompletion({
 								if let issue = issue {
-									self?.bookmark?.authenticationData = nil
+									if let originalBookmark = strongSelf.originalBookmark {
+										// The original bookmark uses the same keychain item, so make sure it stays logged in
+										bookmark.authenticationDataStorage = .memory
+
+										if hasNewAuthenticationData {
+											originalBookmark.authenticationData = previousAuthenticationData
+											bookmark.authenticationData = nil
+										}
+									} else {
+										bookmark.authenticationData = nil
+									}
 
 									IssuesCardViewController.present(on: strongSelf, issue: issue, completion: { [weak self, weak issue] (response) in
 										switch response {
@@ -789,6 +802,7 @@ class BookmarkViewController: StaticTableViewController {
 
 											case .approve:
 												issue?.approve()
+												self?.bookmark?.authenticationData = nil
 												self?.handleContinue()
 
 											case .dismiss: break
