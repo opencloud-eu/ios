@@ -35,6 +35,9 @@ open class ClientWebAppViewController: UIViewController, WKUIDelegate, Themeable
 	/// If set, the web app is loaded inside this host page instead of loading urlRequest directly. Set before the view loads.
 	public var collaboraHostPage: CollaboraHostPage?
 
+	/// Account whose client certificate is provided to its server and the web app's server, if they request one
+	public var bookmark: OCBookmark?
+
 	/// Offered for web app features that aren't available in-app
 	public var openInBrowserHandler: (() -> Void)?
 
@@ -472,6 +475,19 @@ private class DownloadHandler: NSObject, WKNavigationDelegate, WKDownloadDelegat
 
 	var isPresentingPreview: Bool {
 		return (previewController?.presentingViewController != nil) || isPresentingPrintDialog
+	}
+
+	// MARK: Client certificates
+	func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge, completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+		// Web apps can load content from anywhere, so provide the client certificate only to the servers it's meant for
+		if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodClientCertificate,
+		   let viewController, let bookmark = viewController.bookmark,
+		   OCClientCertificate.protectionSpace(challenge.protectionSpace, matchesAnyOf: bookmark.clientCertificateURLs + [ viewController.urlRequest.url ].compactMap { $0 }),
+		   let clientCertificate = bookmark.clientCertificate {
+			completionHandler(.useCredential, clientCertificate.credential)
+		} else {
+			completionHandler(.performDefaultHandling, nil)
+		}
 	}
 
 	// MARK: Navigation policy

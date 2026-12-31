@@ -55,10 +55,15 @@ public class AccountAuthenticationUpdater: NSObject {
 	open func updateAuthenticationData(on viewController: UIViewController, completion: ((Error?) -> Void)? = nil) {
 		if let url = bookmark.url, let authenticationMethodID = self.authenticationMethodIdentifier, self.canUpdateInline {
 			let tempBookmark = OCBookmark(for: url)
-			let tempConnection = OCConnection(bookmark: tempBookmark)
 			var options : [OCAuthenticationMethodKey : Any] = [:]
 
 			tempBookmark.setLastUserName(bookmark.userName)
+
+			// Carry over client certificate and custom HTTP headers needed to reach the server
+			tempBookmark.adoptConnectionSettings(from: bookmark)
+
+			// Create the connection only now, as it uses separate network connections per client certificate
+			let tempConnection = OCConnection(bookmark: tempBookmark)
 
 			// Carry over preferredUsername for login_hint on re-auth
 			if let preferredUsername = bookmark.userInfo[OCBookmarkUserInfoKey.preferredUsername] {

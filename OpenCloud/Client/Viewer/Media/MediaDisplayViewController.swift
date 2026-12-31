@@ -146,7 +146,8 @@ class MediaDisplayViewController : DisplayViewController {
 	}
 
 	override var requiresLocalCopyForPreview : Bool {
-		return (OCAppIdentity.shared.userDefaults?.downloadMediaFiles ?? false)
+		// AVPlayer can't authenticate with client certificates, so media can't be streamed from servers requiring them
+		return (OCAppIdentity.shared.userDefaults?.downloadMediaFiles ?? false) || (core?.bookmark.clientCertificate != nil)
 	}
 
 	private var timeControlStatusObservation: NSKeyValueObservation?

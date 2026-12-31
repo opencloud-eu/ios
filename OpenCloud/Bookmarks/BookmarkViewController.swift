@@ -259,7 +259,7 @@ class BookmarkViewController: StaticTableViewController {
 
 		credentialsSection = StaticTableViewSection(headerTitle: OCLocalizedString("Credentials", nil), footerTitle: nil, identifier: "section-credentials", rows: [ usernameRow!, passwordRow! ])
 
-		// Connection Settings section: custom HTTP header + (future) client certificate
+		// Connection Settings section: custom HTTP header + client certificate
 		let connectionSettingsRow = StaticTableViewRow(rowWithAction: { [weak self] (_, _) in
 			guard let self, let bookmark = self.bookmark else { return }
 			let connectionSettings = BookmarkConnectionSettingsViewController(bookmark: bookmark)
